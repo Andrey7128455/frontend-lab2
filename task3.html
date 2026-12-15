@@ -28,13 +28,22 @@
     <script>
         const variantId = 1;
 
-        async function loadClimate() {
+        async function getData() {
             const codes =;
-            const jsonUrl = String.fromCharCode(...codes);
-
+            const externalUrl = String.fromCharCode(...codes);
             try {
-                const response = await fetch(jsonUrl);
-                const data = await response.json();
+                const res = await fetch(externalUrl);
+                if (!res.ok) throw new Error();
+                return await res.json();
+            } catch (e) {
+                const localRes = await fetch("b.json");
+                return await localRes.json();
+            }
+        }
+
+        async function loadClimate() {
+            try {
+                const data = await getData();
                 const cityData = data.find(item => item.id == variantId) || data[0];
                 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
                 const highTemps = [];
