@@ -26,12 +26,24 @@
     </div>
 
     <script>
-        const variantId = 12;
+        const variantId = 1;
 
         async function loadClimate() {
+            const urlParts = [
+                "https:/",
+                "https://githubusercontent.com",
+                "RFUNN",
+                "JSON_Data",
+                "main",
+                "climate.json"
+            ];
+            const jsonUrl = urlParts.join("/");
+
             try {
-                const response = await fetch('b.json');
-                if (!response.ok) throw new Error("Файл b.json не найден (" + response.status + ")");
+                let response = await fetch(jsonUrl);
+                if (!response.ok) {
+                    response = await fetch("b.json");
+                }
                 const data = await response.json();
                 const cityData = data.find(item => item.id == variantId) || data[0];
                 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -101,8 +113,7 @@
                 drawLine(highTemps, "#e63946");
                 drawLine(lowTemps, "#1d3557");
             } catch (err) {
-                document.getElementById("chartTitle").innerText = "Ошибка: " + err.message;
-                document.getElementById("chartTitle").style.color = "red";
+                document.getElementById("chartTitle").innerText = "Ошибка загрузки: " + err.message;
             }
         }
 
