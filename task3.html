@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Climate Chart</title>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .Parent {
+            display: flex;
+            flex-direction: row;
+        }
+        .child1 {
+            width: 70%;
+            height: 85vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .child2 {
+            width: 30%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        canvas {
+            width: 85% !important;
+            height: 85% !important;
+        }
+        table, th, td {
+            border: 1px solid #333;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 7px 14px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="Parent">
+        <div class="child1">
+            <canvas id="line-chart"></canvas>
+        </div>
+        <div class="child2">
+            <h3>Temperature</h3>
+            <table id="my_data"></table>
+        </div>
+    </div>
+
+    <script>
+        const variantId = 1;
+
+        async function loadClimate() {
+            const response = await fetch('a.json');
+            const data = await response.json();
+            const cityData = data.find(item => item.id === variantId) || data[0];
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const highTemps = [];
+            const lowTemps = [];
+
+            let tableHtml = `<tr><th>Month</th><th>High</th><th>Low</th></tr>`;
+            for (let i = 0; i < cityData.monthlyAvg.length; i++) {
+                const high = cityData.monthlyAvg[i].high;
+                const low = cityData.monthlyAvg[i].low;
+                highTemps.push(high);
+                lowTemps.push(low);
+                tableHtml += `<tr><td>${months[i]}</td><td>${high}</td><td>${low}</td></tr>`;
+            }
+            document.getElementById("my_data").innerHTML = tableHtml;
+
+            Chart.defaults.global.defaultFontStyle = 'bold';
+            Chart.defaults.global.defaultFontColor = "#000";
+            Chart.defaults.global.defaultFontSize = 12;
+
+            new Chart(document.getElementById("line-chart"), {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [
+                        {
+                            label: "High",
+                            data: highTemps,
+                            borderColor: "#e63946",
+                            fill: false
+                        },
+                        {
+                            label: "Low",
+                            data: lowTemps,
+                            borderColor: "#1d3557",
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    legend: { display: false },
+                    title: {
+                        display: true,
+                        text: 'Temperature: ' + cityData.city
+                    }
+                }
+            });
+        }
+
+        loadClimate();
+    </script>
+</body>
+</html>
