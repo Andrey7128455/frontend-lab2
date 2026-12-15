@@ -29,7 +29,7 @@
         const variantId = 1;
 
         async function loadClimate() {
-            const response = await fetch('a.json');
+            const response = await fetch('b.json');
             const data = await response.json();
             const cityData = Array.isArray(data) ? (data.find(item => item.id == variantId) || data[0]) : data;
 
