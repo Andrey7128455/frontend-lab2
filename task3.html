@@ -29,89 +29,81 @@
         const variantId = 1;
 
         async function loadClimate() {
-            const response = await fetch('b.json');
-            const data = await response.json();
-            const cityData = Array.isArray(data) ? (data.find(item => item.id == variantId) || data[0]) : data;
+            try {
+                const response = await fetch('b.json');
+                if (!response.ok) throw new Error("Файл b.json не найден (" + response.status + ")");
+                const data = await response.json();
+                const cityData = data.find(item => item.id == variantId) || data[0];
+                const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+                const highTemps = [];
+                const lowTemps = [];
 
-            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            const highTemps = [];
-            const lowTemps = [];
+                document.getElementById("chartTitle").innerText = "Temperature: " + cityData.city;
 
-            const cityName = cityData.city || cityData.name || cityData.City || "City #" + variantId;
-            document.getElementById("chartTitle").innerText = "Temperature: " + cityName;
-
-            const avg = cityData.monthlyAvg || cityData.data || cityData.temperatures || cityData.months;
-
-            if (Array.isArray(avg)) {
-                for (let i = 0; i < avg.length; i++) {
-                    highTemps.push(Number(avg[i].high ?? avg[i].High ?? avg[i].max ?? avg[i][0] ?? 0));
-                    lowTemps.push(Number(avg[i].low ?? avg[i].Low ?? avg[i].min ?? avg[i][1] ?? 0));
-                }
-            } else {
-                const hArr = cityData.high || cityData.High || cityData.max || [];
-                const lArr = cityData.low || cityData.Low || cityData.min || [];
+                let tableHtml = "<tr><th>Month</th><th>High</th><th>Low</th></tr>";
                 for (let i = 0; i < 12; i++) {
-                    highTemps.push(Number(hArr[i] ?? 0));
-                    lowTemps.push(Number(lArr[i] ?? 0));
+                    const high = Number(cityData.monthlyAvg[i].high);
+                    const low = Number(cityData.monthlyAvg[i].low);
+                    highTemps.push(high);
+                    lowTemps.push(low);
+                    tableHtml += `<tr><td>${months[i]}</td><td>${high}</td><td>${low}</td></tr>`;
                 }
-            }
+                document.getElementById("my_data").innerHTML = tableHtml;
 
-            let tableHtml = "<tr><th>Month</th><th>High</th><th>Low</th></tr>";
-            for (let i = 0; i < 12; i++) {
-                tableHtml += `<tr><td>${months[i]}</td><td>${highTemps[i]}</td><td>${lowTemps[i]}</td></tr>`;
-            }
-            document.getElementById("my_data").innerHTML = tableHtml;
+                const canvas = document.getElementById("line-chart");
+                const ctx = canvas.getContext("2d");
+                const pad = 50;
+                const w = canvas.width - pad * 2;
+                const h = canvas.height - pad * 2;
+                const allVals = highTemps.concat(lowTemps);
+                const minVal = Math.floor(Math.min(...allVals, 0) / 5) * 5;
+                const maxVal = Math.ceil(Math.max(...allVals, 25) / 5) * 5;
 
-            const canvas = document.getElementById("line-chart");
-            const ctx = canvas.getContext("2d");
-            const pad = 50;
-            const w = canvas.width - pad * 2;
-            const h = canvas.height - pad * 2;
-            const allVals = highTemps.concat(lowTemps);
-            const minVal = Math.floor(Math.min(...allVals, 0) / 5) * 5;
-            const maxVal = Math.ceil(Math.max(...allVals, 25) / 5) * 5;
-
-            ctx.strokeStyle = "#e0e0e0";
-            ctx.fillStyle = "#333";
-            ctx.font = "12px Arial";
-            for (let t = minVal; t <= maxVal; t += 5) {
-                const y = pad + h - ((t - minVal) / (maxVal - minVal)) * h;
-                ctx.beginPath();
-                ctx.moveTo(pad, y);
-                ctx.lineTo(pad + w, y);
-                ctx.stroke();
-                ctx.fillText(t, 15, y + 4);
-            }
-
-            for (let i = 0; i < 12; i++) {
-                const x = pad + (i / 11) * w;
-                ctx.fillText(months[i], x - 10, pad + h + 20);
-            }
-
-            function drawLine(arr, color) {
-                ctx.strokeStyle = color;
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                for (let i = 0; i < 12; i++) {
-                    const x = pad + (i / 11) * w;
-                    const y = pad + h - ((arr[i] - minVal) / (maxVal - minVal)) * h;
-                    if (i === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                }
-                ctx.stroke();
-
-                ctx.fillStyle = color;
-                for (let i = 0; i < 12; i++) {
-                    const x = pad + (i / 11) * w;
-                    const y = pad + h - ((arr[i] - minVal) / (maxVal - minVal)) * h;
+                ctx.strokeStyle = "#e0e0e0";
+                ctx.fillStyle = "#333";
+                ctx.font = "12px Arial";
+                for (let t = minVal; t <= maxVal; t += 5) {
+                    const y = pad + h - ((t - minVal) / (maxVal - minVal)) * h;
                     ctx.beginPath();
-                    ctx.arc(x, y, 4, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.moveTo(pad, y);
+                    ctx.lineTo(pad + w, y);
+                    ctx.stroke();
+                    ctx.fillText(t, 15, y + 4);
                 }
-            }
 
-            drawLine(highTemps, "#e63946");
-            drawLine(lowTemps, "#1d3557");
+                for (let i = 0; i < 12; i++) {
+                    const x = pad + (i / 11) * w;
+                    ctx.fillText(months[i], x - 10, pad + h + 20);
+                }
+
+                function drawLine(arr, color) {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    for (let i = 0; i < 12; i++) {
+                        const x = pad + (i / 11) * w;
+                        const y = pad + h - ((arr[i] - minVal) / (maxVal - minVal)) * h;
+                        if (i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+
+                    ctx.fillStyle = color;
+                    for (let i = 0; i < 12; i++) {
+                        const x = pad + (i / 11) * w;
+                        const y = pad + h - ((arr[i] - minVal) / (maxVal - minVal)) * h;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                drawLine(highTemps, "#e63946");
+                drawLine(lowTemps, "#1d3557");
+            } catch (err) {
+                document.getElementById("chartTitle").innerText = "Ошибка: " + err.message;
+                document.getElementById("chartTitle").style.color = "red";
+            }
         }
 
         loadClimate();
