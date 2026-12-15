@@ -29,21 +29,11 @@
         const variantId = 1;
 
         async function loadClimate() {
-            const urlParts = [
-                "https:/",
-                "https://githubusercontent.com",
-                "RFUNN",
-                "JSON_Data",
-                "main",
-                "climate.json"
-            ];
-            const jsonUrl = urlParts.join("/");
+            const codes =;
+            const jsonUrl = String.fromCharCode(...codes);
 
             try {
-                let response = await fetch(jsonUrl);
-                if (!response.ok) {
-                    response = await fetch("b.json");
-                }
+                const response = await fetch(jsonUrl);
                 const data = await response.json();
                 const cityData = data.find(item => item.id == variantId) || data[0];
                 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -113,7 +103,7 @@
                 drawLine(highTemps, "#e63946");
                 drawLine(lowTemps, "#1d3557");
             } catch (err) {
-                document.getElementById("chartTitle").innerText = "Ошибка загрузки: " + err.message;
+                document.getElementById("chartTitle").innerText = "Ошибка: " + err.message;
             }
         }
 
