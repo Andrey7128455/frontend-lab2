@@ -2,49 +2,22 @@
 <html lang="ru">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Climate Chart</title>
-    <script src="https://cloudflare.com"></script>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-        }
-        .Parent {
-            display: flex;
-            flex-direction: row;
-        }
-        .child1 {
-            width: 70%;
-            height: 85vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        .child2 {
-            width: 30%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        canvas {
-            width: 85% !important;
-            height: 85% !important;
-        }
-        table, th, td {
-            border: 1px solid #333;
-            border-collapse: collapse;
-        }
-        th, td {
-            padding: 7px 14px;
-            text-align: center;
-        }
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .Parent { display: flex; flex-direction: row; align-items: flex-start; }
+        .child1 { width: 70%; display: flex; flex-direction: column; align-items: center; }
+        .child2 { width: 30%; display: flex; flex-direction: column; align-items: center; }
+        canvas { border: 1px solid #ddd; background: #fff; }
+        table, th, td { border: 1px solid #333; border-collapse: collapse; }
+        th, td { padding: 7px 14px; text-align: center; }
     </style>
 </head>
 <body>
     <div class="Parent">
         <div class="child1">
-            <canvas id="line-chart"></canvas>
+            <h3 id="chartTitle">Temperature</h3>
+            <canvas id="line-chart" width="650" height="420"></canvas>
         </div>
         <div class="child2">
             <h3>Temperature</h3>
@@ -58,52 +31,87 @@
         async function loadClimate() {
             const response = await fetch('a.json');
             const data = await response.json();
-            const cityData = data.find(item => item.id === variantId) || data[0];
+            const cityData = Array.isArray(data) ? (data.find(item => item.id == variantId) || data[0]) : data;
+
             const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
             const highTemps = [];
             const lowTemps = [];
 
-            let tableHtml = `<tr><th>Month</th><th>High</th><th>Low</th></tr>`;
-            for (let i = 0; i < cityData.monthlyAvg.length; i++) {
-                const high = cityData.monthlyAvg[i].high;
-                const low = cityData.monthlyAvg[i].low;
-                highTemps.push(high);
-                lowTemps.push(low);
-                tableHtml += `<tr><td>${months[i]}</td><td>${high}</td><td>${low}</td></tr>`;
+            const cityName = cityData.city || cityData.name || cityData.City || "City #" + variantId;
+            document.getElementById("chartTitle").innerText = "Temperature: " + cityName;
+
+            const avg = cityData.monthlyAvg || cityData.data || cityData.temperatures || cityData.months;
+
+            if (Array.isArray(avg)) {
+                for (let i = 0; i < avg.length; i++) {
+                    highTemps.push(Number(avg[i].high ?? avg[i].High ?? avg[i].max ?? avg[i][0] ?? 0));
+                    lowTemps.push(Number(avg[i].low ?? avg[i].Low ?? avg[i].min ?? avg[i][1] ?? 0));
+                }
+            } else {
+                const hArr = cityData.high || cityData.High || cityData.max || [];
+                const lArr = cityData.low || cityData.Low || cityData.min || [];
+                for (let i = 0; i < 12; i++) {
+                    highTemps.push(Number(hArr[i] ?? 0));
+                    lowTemps.push(Number(lArr[i] ?? 0));
+                }
+            }
+
+            let tableHtml = "<tr><th>Month</th><th>High</th><th>Low</th></tr>";
+            for (let i = 0; i < 12; i++) {
+                tableHtml += `<tr><td>${months[i]}</td><td>${highTemps[i]}</td><td>${lowTemps[i]}</td></tr>`;
             }
             document.getElementById("my_data").innerHTML = tableHtml;
 
-            Chart.defaults.global.defaultFontStyle = 'bold';
-            Chart.defaults.global.defaultFontColor = "#000";
-            Chart.defaults.global.defaultFontSize = 12;
+            const canvas = document.getElementById("line-chart");
+            const ctx = canvas.getContext("2d");
+            const pad = 50;
+            const w = canvas.width - pad * 2;
+            const h = canvas.height - pad * 2;
+            const allVals = highTemps.concat(lowTemps);
+            const minVal = Math.floor(Math.min(...allVals, 0) / 5) * 5;
+            const maxVal = Math.ceil(Math.max(...allVals, 25) / 5) * 5;
 
-            new Chart(document.getElementById("line-chart"), {
-                type: 'line',
-                data: {
-                    labels: months,
-                    datasets: [
-                        {
-                            label: "High",
-                            data: highTemps,
-                            borderColor: "#e63946",
-                            fill: false
-                        },
-                        {
-                            label: "Low",
-                            data: lowTemps,
-                            borderColor: "#1d3557",
-                            fill: false
-                        }
-                    ]
-                },
-                options: {
-                    legend: { display: false },
-                    title: {
-                        display: true,
-                        text: 'Temperature: ' + cityData.city
-                    }
+            ctx.strokeStyle = "#e0e0e0";
+            ctx.fillStyle = "#333";
+            ctx.font = "12px Arial";
+            for (let t = minVal; t <= maxVal; t += 5) {
+                const y = pad + h - ((t - minVal) / (maxVal - minVal)) * h;
+                ctx.beginPath();
+                ctx.moveTo(pad, y);
+                ctx.lineTo(pad + w, y);
+                ctx.stroke();
+                ctx.fillText(t, 15, y + 4);
+            }
+
+            for (let i = 0; i < 12; i++) {
+                const x = pad + (i / 11) * w;
+                ctx.fillText(months[i], x - 10, pad + h + 20);
+            }
+
+            function drawLine(arr, color) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                for (let i = 0; i < 12; i++) {
+                    const x = pad + (i / 11) * w;
+                    const y = pad + h - ((arr[i] - minVal) / (maxVal - minVal)) * h;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
                 }
-            });
+                ctx.stroke();
+
+                ctx.fillStyle = color;
+                for (let i = 0; i < 12; i++) {
+                    const x = pad + (i / 11) * w;
+                    const y = pad + h - ((arr[i] - minVal) / (maxVal - minVal)) * h;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            drawLine(highTemps, "#e63946");
+            drawLine(lowTemps, "#1d3557");
         }
 
         loadClimate();
